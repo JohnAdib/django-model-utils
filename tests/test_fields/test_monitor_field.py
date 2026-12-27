@@ -9,6 +9,11 @@ from model_utils.fields import MonitorField
 from tests.models import DoubleMonitored, Monitored, MonitorWhen, MonitorWhenEmpty
 
 
+class MonitoredProxy(Monitored):
+    class Meta:
+        proxy = True
+
+
 class MonitorFieldTests(TestCase):
     def setUp(self) -> None:
         with time_machine.travel(datetime(2016, 1, 1, 10, 0, 0, tzinfo=timezone.utc)):
@@ -18,6 +23,16 @@ class MonitorFieldTests(TestCase):
     def test_save_no_change(self) -> None:
         self.instance.save()
         self.assertEqual(self.instance.name_changed, self.created)
+
+    def test_save_proxy(self) -> None:
+        self.instance.save()
+        proxy = MonitoredProxy.objects.get(pk=self.instance.pk)
+        proxy.save()
+        self.assertIsNone(proxy.name_changed_nullable)
+
+        proxy.name = 'Maria'
+        proxy.save()
+        self.assertIsNotNone(proxy.name_changed_nullable)
 
     def test_save_changed(self) -> None:
         with time_machine.travel(datetime(2016, 1, 1, 12, 0, 0, tzinfo=timezone.utc)):
